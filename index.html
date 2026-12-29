@@ -1226,37 +1226,67 @@
       function getMyPersonalItems() {
         return currentUser ? (state.personalSchedule || []).filter(p => p.ownerId === currentUser.id) : [];
       }
+      function setElText(id, text) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+        return el;
+      }
+
+      function setElHidden(id, hidden) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', Boolean(hidden));
+        return el;
+      }
+
       function updateBadges() {
         const pendingCount = getAllPendingRequests().length;
+        const showPending = isStaff() && pendingCount > 0;
+
         const sb = document.getElementById('sidebar-pending-badge');
         const mb = document.getElementById('mob-pending-badge');
-        if (isStaff() && pendingCount > 0) {
-          sb.textContent = pendingCount; sb.classList.remove('hidden');
-          mb.textContent = pendingCount; mb.classList.remove('hidden');
-        } else { sb.classList.add('hidden'); mb.classList.add('hidden'); }
+        if (sb) {
+          if (showPending) sb.textContent = pendingCount;
+          sb.classList.toggle('hidden', !showPending);
+        }
+        if (mb) {
+          if (showPending) mb.textContent = pendingCount;
+          mb.classList.toggle('hidden', !showPending);
+        }
+
         const unread = getVisibleNotifications().filter(n => !n.read).length;
         const nb = document.getElementById('notif-unread-badge');
-        if (unread > 0) { nb.textContent = unread > 9 ? '9+' : String(unread); nb.classList.remove('hidden'); }
-        else nb.classList.add('hidden');
+        if (nb) {
+          if (unread > 0) nb.textContent = unread > 9 ? '9+' : String(unread);
+          nb.classList.toggle('hidden', unread <= 0);
+        }
       }
 
       // ---------- Auth Screens ----------
       function showScreen(name) {
-        document.getElementById('setup-view').classList.toggle('hidden', name !== 'setup');
-        document.getElementById('login-view').classList.toggle('hidden', name !== 'login');
-        document.getElementById('app-shell').classList.toggle('hidden', name !== 'app');
-        refreshIcons();
+        setElHidden('setup-view', name !== 'setup');
+        setElHidden('login-view', name !== 'login');
+        setElHidden('app-shell', name !== 'app');
+        if (typeof refreshIcons === 'function') refreshIcons();
       }
 
       function renderSetup() { showScreen('setup'); }
 
       function setLoginMode(mode) {
         loginMode = mode;
-        document.getElementById('login-staff-fields').classList.toggle('hidden', mode !== 'staff');
-        document.getElementById('login-student-fields').classList.toggle('hidden', mode !== 'student');
-        document.getElementById('login-mode-staff').className = 'py-2 rounded-lg text-xs font-semibold transition ' + (mode === 'staff' ? 'bg-tg-card text-tg-accent shadow-sm' : 'text-tg-muted');
-        document.getElementById('login-mode-student').className = 'py-2 rounded-lg text-xs font-semibold transition ' + (mode === 'student' ? 'bg-tg-card text-tg-accent shadow-sm' : 'text-tg-muted');
-        document.getElementById('login-error').classList.add('hidden');
+        setElHidden('login-staff-fields', mode !== 'staff');
+        setElHidden('login-student-fields', mode !== 'student');
+
+        const staffBtn = document.getElementById('login-mode-staff');
+        const studentBtn = document.getElementById('login-mode-student');
+        if (staffBtn) {
+          staffBtn.className = 'py-2 rounded-lg text-xs font-semibold transition ' +
+            (mode === 'staff' ? 'bg-tg-card text-tg-accent shadow-sm' : 'text-tg-muted');
+        }
+        if (studentBtn) {
+          studentBtn.className = 'py-2 rounded-lg text-xs font-semibold transition ' +
+            (mode === 'student' ? 'bg-tg-card text-tg-accent shadow-sm' : 'text-tg-muted');
+        }
+        setElHidden('login-error', true);
       }
 
       function renderLogin() {
@@ -1267,8 +1297,10 @@
       function doLogout() {
         currentUser = null;
         store.remove(SESSION_KEY);
-        document.getElementById('login-staff-pass').value = '';
-        document.getElementById('login-student-code').value = '';
+        const staffPass = document.getElementById('login-staff-pass');
+        const studentCode = document.getElementById('login-student-code');
+        if (staffPass) staffPass.value = '';
+        if (studentCode) studentCode.value = '';
         renderLogin();
       }
 
@@ -1279,24 +1311,28 @@
         const synced = getStudent(currentUser.id);
         if (synced) currentUser = synced; else { doLogout(); return; }
 
-        if (!state.subjects.find(s => s.id === selectedSubjectId)) selectedSubjectId = state.subjects[0] ? state.subjects[0].id : null;
-        if (!state.subjects.find(s => s.id === gradesSubjectId)) gradesSubjectId = state.subjects[0] ? state.subjects[0].id : null;
+        if (!state.subjects.find(s => s.id === selectedSubjectId)) {
+          selectedSubjectId = state.subjects[0] ? state.subjects[0].id : null;
+        }
+        if (!state.subjects.find(s => s.id === gradesSubjectId)) {
+          gradesSubjectId = state.subjects[0] ? state.subjects[0].id : null;
+        }
 
         showScreen('app');
-        document.getElementById('sidebar-group-name').textContent = state.groupName;
+        setElText('sidebar-group-name', state.groupName || '');
 
         const avBg = currentUser.color || '#2481cc';
         const initials = getInitials(currentUser.name);
         const hAv = document.getElementById('header-avatar');
         const sAv = document.getElementById('sidebar-avatar');
-        hAv.textContent = initials; hAv.style.backgroundColor = avBg;
-        sAv.textContent = initials; sAv.style.backgroundColor = avBg;
+        if (hAv) { hAv.textContent = initials; hAv.style.backgroundColor = avBg; }
+        if (sAv) { sAv.textContent = initials; sAv.style.backgroundColor = avBg; }
 
-        document.getElementById('header-user-name').textContent = shortName(currentUser.name);
-        document.getElementById('header-user-role').textContent = roleLabel(currentUser.role);
-        document.getElementById('sidebar-user-name').textContent = currentUser.name;
-        document.getElementById('sidebar-user-role').textContent = roleLabel(currentUser.role);
-        document.getElementById('tg-env-label').textContent = isTgEnv ? 'Telegram Mini App' : 'Веб-браузер';
+        setElText('header-user-name', shortName(currentUser.name));
+        setElText('header-user-role', roleLabel(currentUser.role));
+        setElText('sidebar-user-name', currentUser.name);
+        setElText('sidebar-user-role', roleLabel(currentUser.role));
+        setElText('tg-env-label', isTgEnv ? 'Telegram Mini App' : 'Веб-браузер');
 
         const titles = {
           attendance: ['Табель посещаемости', 'Отметки, заявки студентов и статистика пропусков'],
@@ -1304,8 +1340,9 @@
           grades: ['Оценки / Аттестации', 'Баллы за 1–3 аттестации и общая сводка'],
           profile: ['Личный кабинет', isStaff() ? 'Студенты, предметы, смена пароля и бэкап' : 'Статистика, личные занятия и смена кода'],
         };
-        document.getElementById('header-title').textContent = titles[activeTab][0];
-        document.getElementById('header-subtitle').textContent = titles[activeTab][1];
+        const currentTitle = titles[activeTab] || titles.schedule;
+        setElText('header-title', currentTitle[0]);
+        setElText('header-subtitle', currentTitle[1]);
 
         document.querySelectorAll('.nav-btn').forEach(btn => {
           const isAct = btn.getAttribute('data-tab') === activeTab;
@@ -1319,7 +1356,8 @@
         });
 
         document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
-        document.getElementById('view-' + activeTab).classList.remove('hidden');
+        const viewEl = document.getElementById('view-' + activeTab);
+        if (viewEl) viewEl.classList.remove('hidden');
 
         if (activeTab === 'attendance') renderAttendance();
         else if (activeTab === 'schedule') renderSchedule();
@@ -1328,7 +1366,6 @@
 
         updateBadges(); refreshIcons();
       }
-
       function statusPill(status) {
         if (status === 'P') return { code: 'П', label: 'Присутствовал', cls: 'bg-emerald-500 text-white', soft: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' };
         if (status === '?') return { code: '?', label: 'Ожидает подтверждения', cls: 'bg-amber-400 text-slate-900', soft: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' };
